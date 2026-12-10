@@ -59,6 +59,11 @@ def run(size):
             pg.wait_for_timeout(120)
         def scroll_map():
             if mobile: pg.evaluate("document.querySelector('#stage').scrollIntoView()"); pg.wait_for_timeout(150)
+        ZR = {'red': 240, 'yellow': 560, 'green': 1000}
+        def set_rad(r):
+            pg.wait_for_selector('#rad', timeout=3000)
+            pg.evaluate(f"(()=>{{const r=document.querySelector('#rad'); r.value={r}; r.dispatchEvent(new Event('input')); r.dispatchEvent(new Event('change'));}})()")
+            pg.wait_for_timeout(150)
         def palette(t):
             btn = pg.locator(f'.pal-i[data-t="{t}"]'); btn.scroll_into_view_if_needed(); return btn
         fit()
@@ -69,6 +74,13 @@ def run(size):
                 pg.mouse.move(bb['x'] + bb['width'] / 2, bb['y'] + bb['height'] / 2); pg.mouse.down(); pg.mouse.move(sx - 30, sy - 30, steps=6); pg.mouse.move(sx, sy, steps=4); pg.mouse.up()
             else:  # tocar i tocar
                 btn.tap() if mobile else btn.click(); scroll_map(); tap_map(x, y)
+            if t in ZR:  # la zona no es justifica fins que l'alumne l'ha ubicada i redimensionada
+                pg.wait_for_timeout(200)
+                assert not pg.query_selector('#jf'), f'{t}: la justificació no ha d\'aparèixer en col·locar la zona'
+                pg.wait_for_selector('#zbar #zdone', timeout=3000)
+                set_rad(ZR[t])
+                assert not pg.query_selector('#jf'), f'{t}: la justificació no ha d\'aparèixer en redimensionar'
+                pg.click('#zbar #zdone')
             justify(t)
         # Zona inundable i ruta (polilínies)
         for t, pts in (('flood', FLOOD), ('route', ROUTE)):
@@ -83,14 +95,20 @@ def run(size):
             zid = pg.evaluate(f"window.__app.state.els.find(e => e.type === '{t}').id")
             # tocar a la vora del cercle (fora de les fitxes)
             st = pg.evaluate(f"window.__app.state.els.find(e => e.type === '{t}')")
-            tap_map(st['x'] - st['r'] + 8, st['y'])
-            try: pg.wait_for_selector('#rad', timeout=3000)
+            pg.click('[data-z="fit"]' if t == 'green' else '[data-z="f7"]'); pg.wait_for_timeout(200)
+            tap_map(st['x'] - {'yellow': 400, 'green': 780, 'red': 200}[t], st['y'])
+            assert pg.evaluate('window.__app.map.sel') == zid, f'{t}: no s\'ha seleccionat la zona'
+            try: set_rad(r + 20)
             except Exception: pg.screenshot(path=f'{OUT}/{size}-fail.png'); print('SEL', pg.evaluate('document.querySelector("#insp").innerText')[:200]); raise
-            pg.evaluate(f"(()=>{{const r=document.querySelector('#rad'); r.value={r}; r.dispatchEvent(new Event('input')); r.dispatchEvent(new Event('change'));}})()")
-            pg.wait_for_timeout(150)
+            set_rad(r)  # canvi d'una zona justificada: queda pendent fins a Fet · Justifica
+            assert not pg.query_selector('#jf')
+            pg.click('#zbar #zdone'); pg.click('#jf #jk'); pg.wait_for_timeout(150)
+            assert not pg.evaluate(f"window.__app.state.els.find(e => e.type === '{t}').pend")
         # Desfer: amplia massa la vermella i desfà
         pg.evaluate("(()=>{const r=document.querySelector('#rad'); r.value=900; r.dispatchEvent(new Event('input')); r.dispatchEvent(new Event('change'));})()")
+        assert pg.evaluate("window.__app.state.els.find(e => e.type === 'red').pend") == 'edit'
         pg.click('#b-undo'); pg.wait_for_timeout(150)
+        assert pg.query_selector('#zbar').is_hidden()
         n = pg.evaluate("window.__app.state.els.find(e => e.type === 'red').r")
         pg.screenshot(path=f'{OUT}/{size}-3-map.png')
         state = pg.evaluate('window.__app.state')

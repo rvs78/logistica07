@@ -20,6 +20,7 @@
 **REQ-04** Barra d'elements per passos: (1) zona inundable (polígon); (2) elements vulnerables +, E, B, P; (3) perill senyalitzat i via tallada; (4) zones vermella, groga i verda; (5) PMA, PSA, punt d'aterratge H i ruta de les ambulàncies (polilínia). Es col·loquen arrossegant o tocant l'element i després el mapa.
 **REQ-05** Les zones es poden moure i ampliar o reduir (tirador i control lliscant). Tots els elements es poden moure, seleccionar i eliminar; hi ha *Desfés*.
 **REQ-06** En col·locar o moure un element surt el diàleg «Per què aquí?»: text obligatori (≥ 20 caràcters) i criteris per marcar. *Envia* el confirma; *Cancel·la* el retira.
+**REQ-06b** (v2, 10-12-2026) Les zones vermella, groga i verda no obren el diàleg en deixar-les ni en moure-les o redimensionar-les: queden *pendents* (traç que parpelleja i barra sobre el mapa) fins que l'alumne prem **Fet · Justifica**. La barra permet *Retira* (zona nova) o *Desfés el canvi* (zona ja justificada). Si s'avalua amb zones pendents, l'avís ho indica.
 **REQ-07** Sala de coordinació (panell inferior): històric en temps real amb hora d'operació, quadrícula i justificació; progrés dels 5 passos; enllaços.
 **REQ-08** *Desa i avalua*: compara amb la solució de referència (proximitat i distribució de l'àrea), dona nota, percentatges, puntuació de la sectorització i advertències, i genera l'informe PDF.
 **REQ-09** Progrés desat al navegador per correu. Pissarra 1920×1080, portàtil 1366×768 i mòbil 390×844 sense desbordaments.

@@ -315,4 +315,15 @@ body[data-screen="result"] #app { max-width: 1760px; }
   .work { grid-template-rows: minmax(0, 1fr) 168px; } .pal-i { min-height: 40px; }
 }
 
-.drawbar[hidden] { display: none; } .cellhint:empty { display: none; }
+.drawbar[hidden] { display: none; }
+/* Zona pendent d'ajustar i justificar */
+.zbar { position: absolute; left: 50%; bottom: 12px; transform: translateX(-50%); width: max-content; max-width: calc(100% - 24px); background: #fff; border: 2px solid var(--case); border-radius: 14px; box-shadow: 0 6px 24px rgba(0,0,0,.22); padding: .5rem .7rem; display: flex; flex-wrap: wrap; gap: .4rem .8rem; align-items: center; font-size: .88rem; z-index: 3; }
+.zbar[hidden] { display: none; }
+.zbar > span { display: flex; gap: .45em; align-items: center; }
+.zbar .zinfo .pchip { width: 22px; height: 22px; }
+.zbar .zhelp { color: var(--muted); font-size: .82rem; max-width: 30ch; }
+.pendb { background: var(--case-t); border-left: 4px solid var(--case); padding: .35rem .5rem; border-radius: 6px; }
+.mapbox .el.pend .body { animation: zpend 1.3s ease-in-out infinite; }
+@keyframes zpend { 50% { stroke-opacity: .35; } }
+@media (prefers-reduced-motion: reduce) { .mapbox .el.pend .body { animation: none; } }
+@media (max-width: 960px) { .zbar { position: fixed; left: 0; right: 0; bottom: 0; transform: none; width: auto; max-width: none; border-width: 2px 0 0; border-radius: 14px 14px 0 0; z-index: 45; font-size: .82rem; justify-content: space-between; } .zbar .zhelp { display: none; } } .cellhint:empty { display: none; }

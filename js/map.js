@@ -14,7 +14,7 @@ const pathD = (pts, close) => 'M' + pts.map(p => `${Math.round(p[0])} ${Math.rou
 
 /* Dibuix d'un element en SVG (k = metres per píxel de pantalla, per mantenir la mida de les fitxes). */
 export function elSVG(e, k, { sel = false, ref = false } = {}) {
-  const T = TYPES[e.type], id = ref ? '' : ` data-id="${e.id}"`, cls = `el ${e.type}${sel ? ' sel' : ''}${ref ? ' ref' : ''}`;
+  const T = TYPES[e.type], id = ref ? '' : ` data-id="${e.id}"`, cls = `el ${e.type}${sel ? ' sel' : ''}${ref ? ' ref' : ''}${e.pend && !ref ? ' pend' : ''}`;
   const R = 13.5 * k, sw = 2.2 * k, fs = 12.5 * k;
   if (T.kind === 'zone') {
     const z = ZSTYLE[e.type], op = ref ? ' opacity=".9"' : '';

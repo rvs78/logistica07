@@ -147,7 +147,7 @@ function intro() {
           <li>${ic('arrows-move')}<div><b>Arrossega</b> un element de la barra de l'esquerra fins al mapa, o <b>toca'l</b> i després toca el lloc del mapa.</div></li>
           <li>${ic('polygon')}<div><b>Zona inundable i ruta:</b> toca l'element i ves tocant el mapa punt per punt. Acaba amb <i>Acaba</i>.</div></li>
           <li>${ic('circle-dashed')}<div><b>Zones de diana:</b> toca la zona per seleccionar-la. Arrossega el punt central per moure-la i el tirador de la vora (o el control lliscant) per <b>ampliar o reduir</b> el radi.</div></li>
-          <li>${ic('send')}<div><b>Per què aquí?</b> Cada vegada que col·loques o mous un element, escriu-ne la justificació, marca els criteris i prem <i>Envia</i>. Tot queda a la <b>sala de coordinació</b>, a baix.</div></li>
+          <li>${ic('send')}<div><b>Per què aquí?</b> Cada vegada que col·loques o mous un element, escriu-ne la justificació, marca els criteris i prem <i>Envia</i>. Amb les <b>zones vermella, groga i verda</b> primer les ubiques i n'ajustes l'amplada, i quan les tens a punt prems <i>Fet · Justifica</i>. Tot queda a la <b>sala de coordinació</b>, a baix.</div></li>
           <li>${ic('zoom-in')}<div>Apropa't amb la roda, amb dos dits o amb els botons. <i>Desfés</i> (Ctrl + Z) torna enrere. <b>F</b>: pantalla completa.</div></li>
         </ul>
         <h3>${ic('chart-bar')} Com es puntua</h3>
@@ -210,14 +210,15 @@ function activity() {
     armed: t => setArmed(t),
     paletteTap: t => { if (armed === t) { map.arm(null); setArmed(null); return; } map.arm(t); setArmed(t); },
     place: (t, g) => placeNew(t, g),
-    select: id => { map.sel = id; map.redraw(); drawInsp(); },
+    select: id => { map.sel = id; map.redraw(); drawInsp(); drawZbar(); },
     moved: (el, orig) => onMoved(el, orig),
     resized: (el, orig) => onResized(el, orig),
-    resizing: el => { const r = $('#rad'); if (r) { r.value = el.r; $('#radv').textContent = radTxt(el.r); } }
+    resizing: el => { const r = $('#rad'); if (r) { r.value = el.r; $('#radv').textContent = radTxt(el.r); } const z = $('#zr'); if (z) z.textContent = radTxt(el.r); }
   });
+  $('#stage').insertAdjacentHTML('beforeend', '<div class="zbar" id="zbar" role="status" hidden></div>');
   map.render(s.els, null);
   if (s.view === 'map' && !s.zoomed) { s.zoomed = true; }
-  drawPal(); drawInsp(); drawLog(); drawProg();
+  drawPal(); drawInsp(); drawLog(); drawProg(); drawZbar();
   $('#b-undo').onclick = doUndo; $('#b-eval2').onclick = askEval;
   timer = setInterval(() => { if (document.visibilityState === 'visible') { s.active++; const c = $('#opclk'); if (c) c.textContent = opClock(s.active); if (s.active % 10 === 0) save(); } }, 1000);
   cleanup = () => { clearInterval(timer); map && map.destroy(); };
@@ -253,7 +254,7 @@ function drawPal() {
   });
 }
 function setArmed(t) {
-  armed = t; drawPal(); $('#stage').classList.toggle('arming', !!t);
+  armed = t; drawPal(); drawZbar(); $('#stage').classList.toggle('arming', !!t);
   if (t && !['poly', 'line'].includes(TYPES[t].kind)) toast(`${ic('hand-finger')} Toca el mapa on vols col·locar ${art(t)} ${TYPES[t].short.toLowerCase()}.`);
 }
 function drawProg() {
@@ -270,11 +271,12 @@ function drawInsp() {
   if (!e) { host.innerHTML = `<p class="muted small">${ic('pointer')} Toca un element del mapa per veure'l, editar-ne la justificació o eliminar-lo.</p>`; return; }
   const T = TYPES[e.type];
   host.innerHTML = `<h3>${ic(T.icon)} ${T.name}</h3><p class="small"><span class="cellp">${where(e)}</span></p>
+    ${e.pend ? `<p class="pendb small">${ic('adjustments')} Pendent de justificar: ajusta-la i prem <b>Fet · Justifica</b>.</p>` : ''}
     ${T.kind === 'zone' ? `<label class="rad">Amplada (radi): <b id="radv">${radTxt(e.r)}</b>
       <span class="row nowrap"><button class="iconbtn sm" id="radm" aria-label="Redueix">${ic('minus')}</button><input type="range" id="rad" min="60" max="2000" step="10" value="${e.r}"><button class="iconbtn sm" id="radp" aria-label="Amplia">${ic('plus')}</button></span></label>` : ''}
-    <q class="small">${esc(e.just?.text || '')}</q>
-    <div class="row"><button class="btn sm ghost" id="ij">${ic('pencil')} Justificació</button><button class="btn sm ghost danger" id="id">${ic('trash')} Elimina</button></div>`;
-  $('#ij').onclick = () => justify(e, { edit: true });
+    ${e.just?.text ? `<q class="small">${esc(e.just.text)}</q>` : ''}
+    <div class="row">${e.pend ? `<button class="btn sm" id="ij">${ic('check')} Fet · Justifica</button>` : `<button class="btn sm ghost" id="ij">${ic('pencil')} Justificació</button>`}<button class="btn sm ghost danger" id="id">${ic('trash')} Elimina</button></div>`;
+  $('#ij').onclick = () => justify(e, e.pend ? { pend: true } : { edit: true });
   $('#id').onclick = () => delEl(e.id);
   if (T.kind === 'zone') {
     const r = $('#rad'); let orig = null;
@@ -286,7 +288,7 @@ function drawInsp() {
     $('#radp').onclick = () => { const o = JSON.parse(JSON.stringify(e)); apply(e.r + 20); onResized(e, o); };
   }
 }
-const refresh = () => { map.render(s.els, map.sel); drawPal(); drawInsp(); drawProg(); save(); };
+const refresh = () => { map.render(s.els, map.sel); drawPal(); drawInsp(); drawProg(); drawZbar(); save(); };
 const snap = () => { undo.push(JSON.stringify(s.els)); if (undo.length > 60) undo.shift(); };
 function doUndo() {
   if (!undo.length) { toast(`${ic('info-circle')} No hi ha res per desfer.`); return; }
@@ -304,20 +306,58 @@ function verb(t, moved) {
 }
 function placeNew(type, geom) {
   const el = { id: 'e' + (++s.seq) + Date.now().toString(36).slice(-3), type, ...geom };
+  if (TYPES[type].kind === 'zone') {
+    // Les zones no es justifiquen en deixar-les: primer s'ubiquen i se n'ajusta l'amplada (Fet · Justifica).
+    snap(); el.pend = 'new'; s.els.push(el); map.sel = el.id; refresh();
+    $$('#toasts > *').forEach(t => t.remove());
+    toast(`${ic('arrows-move')} Ajusta la zona: mou-la pel centre i canvia'n l'amplada amb el tirador ↔. Després prem «Fet · Justifica».`);
+    return;
+  }
   s.els.push(el); map.sel = el.id; map.render(s.els, el.id);
   justify(el, { isNew: true });
 }
-function onMoved(el, orig) { justify(el, { moved: true, orig }); }
+const plain = o => { const { pend, porig, ...r } = JSON.parse(JSON.stringify(o)); return r; };
+// Canvi d'una zona (moure o redimensionar): queda pendent fins que l'alumne prem Fet · Justifica.
+function zoneChanged(el, orig) {
+  if (!el.pend) { undo.push(JSON.stringify(s.els.map(x => x.id === el.id ? plain(orig) : x))); if (undo.length > 60) undo.shift(); el.pend = 'edit'; el.porig = plain(orig); }
+  map.sel = el.id; refresh();
+}
+function onMoved(el, orig) {
+  if (TYPES[el.type].kind === 'zone') { zoneChanged(el, orig); return; }
+  justify(el, { moved: true, orig });
+}
 function onResized(el, orig) {
-  if (orig && orig.r === el.r) return;
-  const u = s.els.map(x => x.id === el.id ? orig : x); undo.push(JSON.stringify(u));
-  refresh(); log('resize', el.type, `${TYPES[el.type].name}: radi ${orig.r} → ${el.r} m (${(Math.PI * el.r * el.r / 10000).toFixed(1).replace('.', ',')} ha).`, { cell: cellOf(el) });
+  if (!orig || (orig.r === el.r && orig.x === el.x && orig.y === el.y)) return;
+  zoneChanged(el, orig);
+}
+function zoneCancel(e) {
+  if (e.pend === 'new') { s.els = s.els.filter(x => x.id !== e.id); map.sel = null; }
+  else { const o = e.porig; Object.keys(e).forEach(k => delete e[k]); Object.assign(e, o); }
+  refresh();
+}
+/* Barra de la zona pendent (sobre el mapa) */
+function drawZbar() {
+  const b = $('#zbar'); if (!b) return;
+  const pend = s.els.filter(x => x.pend), e = pend.find(x => x.id === map?.sel);
+  if (armed || !pend.length) { b.hidden = true; b.innerHTML = ''; return; }
+  b.hidden = false;
+  if (!e) {
+    b.innerHTML = `<span>${ic('alert-triangle')} ${pend.length === 1 ? `${TYPES[pend[0].type].name} pendent de justificar` : `${pend.length} zones pendents de justificar`}</span><button class="btn sm" id="zgo">${ic('pointer')} Mostra-la</button>`;
+    $('#zgo').onclick = () => { map.sel = pend[0].id; map.redraw(); drawInsp(); drawZbar(); };
+    return;
+  }
+  const isNew = e.pend === 'new';
+  b.innerHTML = `<span class="zinfo">${chip(e.type)}<b>${TYPES[e.type].name}</b><span class="cellp">${cellOf(e)}</span><span id="zr">${radTxt(e.r)}</span></span>
+    <span class="zhelp">Arrossega el centre per moure-la i el tirador ↔ per ampliar-la o reduir-la.</span>
+    <span class="row nowrap"><button class="btn sm ghost" id="zx">${ic(isNew ? 'trash' : 'arrow-back-up')} ${isNew ? 'Retira' : 'Desfés el canvi'}</button><button class="btn sm" id="zdone">${ic('check')} Fet · Justifica</button></span>`;
+  $('#zdone').onclick = () => justify(e, { pend: true });
+  $('#zx').onclick = () => zoneCancel(e);
 }
 
 /* ---------------- Per què aquí? ---------------- */
-function justify(el, { isNew = false, moved = false, orig = null, edit = false } = {}) {
-  const T = TYPES[el.type], prev = el.just || { text: '', chips: [] };
-  const title = moved ? `${ic('arrows-move')} Has mogut ${art(el.type)} ${T.short}` : `${ic('send')} Per què aquí?`;
+function justify(el, { isNew = false, moved = false, orig = null, edit = false, pend = false } = {}) {
+  const T = TYPES[el.type], prev = el.just || { text: '', chips: [] }, pk = pend ? el.pend : null;
+  const title = moved ? `${ic('arrows-move')} Has mogut ${art(el.type)} ${T.short}` : pk === 'edit' ? `${ic('adjustments')} Has ajustat ${art(el.type)} ${T.short}` : `${ic('send')} Per què aquí?`;
   const d = dialog(title, `
     <form id="jf" class="jform">
       <p class="jwhere">${chip(el.type)}<span><b>${T.name}</b> a <span class="cellp">${where(el)}</span>${T.kind === 'zone' ? ` · radi ${radTxt(el.r)}` : ''}</span></p>
@@ -329,30 +369,32 @@ function justify(el, { isNew = false, moved = false, orig = null, edit = false }
       </fieldset>
       <p class="err" id="je" role="alert"></p>
       <div class="row end">
-        <button type="button" class="btn ghost" id="jx">${ic('x')} ${isNew ? 'Cancel·la' : moved ? 'Desfés el moviment' : 'Tanca'}</button>
-        ${moved && prev.text ? `<button type="button" class="btn ghost" id="jk">${ic('check')} Mantén l'anterior</button>` : ''}
+        <button type="button" class="btn ghost" id="jx">${ic(pk ? 'arrows-move' : 'x')} ${pk ? 'Continua ajustant' : isNew ? 'Cancel·la' : moved ? 'Desfés el moviment' : 'Tanca'}</button>
+        ${(moved || pk === 'edit') && prev.text ? `<button type="button" class="btn ghost" id="jk">${ic('check')} Mantén l'anterior</button>` : ''}
         <button class="btn" id="js">${ic('send')} Envia</button>
       </div>
     </form>`, { closable: false, cls: 'jdlg' });
   const f = $('#jf', d.el), ta = f.querySelector('textarea'), jc = $('#jc', d.el);
   const upd = () => { jc.textContent = ta.value.trim().length; }; ta.addEventListener('input', upd); upd();
   const commit = (just, kind) => {
-    snap();
+    if (!pk) snap();  // les zones pendents ja han desat el punt de desfer en col·locar-se o canviar
     if (isNew) undo[undo.length - 1] = JSON.stringify(s.els.filter(x => x.id !== el.id));
     else if (moved) undo[undo.length - 1] = JSON.stringify(s.els.map(x => x.id === el.id ? orig : x));
-    el.just = just; d.close(); refresh();
-    log(kind, el.type, `${verb(el.type, kind === 'move')}${kind === 'edit' ? ': justificació actualitzada' : ''}.`, { cell: where(el), just: just.text, id: el.id });
-    if (isNew) toast(`${ic('circle-check')} ${verb(el.type)} a ${cellOf(el.pts ? { x: el.pts[0][0], y: el.pts[0][1] } : el)}. Enviat a la sala de coordinació.`, 'ok');
+    el.just = just; delete el.pend; delete el.porig; d.close(); refresh();
+    const zr = T.kind === 'zone' ? ` · radi ${el.r} m (${(Math.PI * el.r * el.r / 10000).toFixed(1).replace('.', ',')} ha)` : '';
+    const txt = T.kind === 'zone' && kind === 'move' ? `${T.name} ajustada${zr}` : `${verb(el.type, kind === 'move')}${kind === 'place' ? zr : ''}${kind === 'edit' ? ': justificació actualitzada' : ''}`;
+    log(kind, el.type, `${txt}.`, { cell: where(el), just: just.text, id: el.id });
+    if (isNew || pk === 'new') toast(`${ic('circle-check')} ${verb(el.type)} a ${cellOf(el.pts ? { x: el.pts[0][0], y: el.pts[0][1] } : el)}. Enviat a la sala de coordinació.`, 'ok');
   };
   f.onsubmit = e => {
     e.preventDefault();
     const text = ta.value.trim().replace(/\s+/g, ' ');
     if (text.length < 20) { $('#je', d.el).innerHTML = `${ic('alert-circle')} Escriu una justificació d'almenys 20 caràcters.`; ta.focus(); return; }
     const chips = [...f.querySelectorAll('input[name=c]:checked')].map(i => +i.value);
-    commit({ text, chips, at: Date.now() }, isNew ? 'place' : moved ? 'move' : 'edit');
+    commit({ text, chips, at: Date.now() }, isNew || pk === 'new' ? 'place' : moved || pk === 'edit' ? 'move' : 'edit');
   };
   $('#jx', d.el).onclick = () => {
-    d.close();
+    d.close(); if (pk) return;
     if (isNew) { s.els = s.els.filter(x => x.id !== el.id); map.sel = null; refresh(); }
     else if (moved) { Object.assign(el, JSON.parse(JSON.stringify(orig))); refresh(); }
   };
@@ -363,7 +405,9 @@ function justify(el, { isNew = false, moved = false, orig = null, edit = false }
 function askEval() {
   const missing = STEPS.flatMap(st => st.types.filter(t => !TYPES[t].vuln && !count(t)).map(t => TYPES[t].short));
   if (!count('+') && !count('E') && !count('B') && !count('P')) missing.push('elements vulnerables');
+  const pend = s.els.filter(x => x.pend);
   const d = dialog(`${ic('device-floppy')} Desa i avalua`, `
+    ${pend.length ? `<p class="warnbox">${ic('adjustments')} Tens ${pend.length === 1 ? 'una zona' : `${pend.length} zones`} sense justificar: <b>${pend.map(x => TYPES[x.type].name).join(', ')}</b>. Prem <i>Fet · Justifica</i> a la barra del mapa abans d'avaluar${pend.some(x => x.pend === 'new') ? ' (les zones noves sense justificar puntuen 0 a les justificacions)' : ''}.</p>` : ''}
     ${missing.length ? `<p class="warnbox">${ic('alert-triangle')} Encara falta: <b>${missing.join(', ')}</b>. Pots avaluar igualment, però aquests apartats sumaran 0.</p>` : `<p>${ic('circle-check')} Tens tots els elements. Es compararà el teu mapa amb la solució de referència.</p>`}
     <p class="small muted">Després podràs tornar al mapa, millorar-lo i tornar a avaluar. A l'informe hi constaran tots els intents.</p>
     <div class="row end"><button class="btn ghost" data-close>Continua editant</button><button class="btn case" id="ev">${ic('chart-bar')} Avalua ara</button></div>`);
